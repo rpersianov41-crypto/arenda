@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="static/styles/style.css">
+    <title>Document</title>
+</head>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  /* ====== Настройки ====== */
+  const RATE = 3500;
+  const MAX_HOURS = 999;
+  const MIN_HOURS = 4;
+
+  /* ====== Калькулятор ====== */
+  const modal = document.getElementById('order-block');
+  if (!modal) return;
+
+  const techNameEl  = modal.querySelector('.pL8w-tech-name');
+  const hoursValEl  = modal.querySelector('.pL8w-hours-val');
+  const priceValEl  = modal.querySelector('.pL8w-price-val');
+  const priceNoteEl = modal.querySelector('.pL8w-price-note');
+  const hiddenTech  = modal.querySelector('.pL8w-hidden-tech');
+  const hiddenHours = modal.querySelector('.pL8w-hidden-hours');
+  const hiddenPrice = modal.querySelector('.pL8w-hidden-price');
+  const minusBtn    = modal.querySelector('.pL8w-step-minus');
+  const plusBtn     = modal.querySelector('.pL8w-step-plus');
+  const closeBtn    = modal.querySelector('.pL8w-modal-close');
+  const nameInput   = modal.querySelector('input[name="client_name"]');
+  const phoneInput  = modal.querySelector('input[name="client_phone"]');
+  const consentBox  = modal.querySelector('input[name="regulation"]');
+
+  let currentHours = MIN_HOURS;
+  const formatPrice = n => n.toLocaleString('ru-RU') + ' ₽';
+
+  function updateUI() {
+    const total = currentHours * RATE;
+    hoursValEl.textContent  = currentHours + ' ч';
+    priceValEl.textContent  = formatPrice(total);
+    priceNoteEl.textContent = 'Ставка ' + formatPrice(RATE) + ' / час';
+    hiddenHours.value = currentHours;
+    hiddenPrice.value = total;
+    minusBtn.disabled = currentHours <= MIN_HOURS;
+    plusBtn.disabled  = currentHours >= MAX_HOURS;
+  }
+
+  function openModal(tech) {
+    techNameEl.textContent = tech;
+    hiddenTech.value = tech;
+    currentHours = MIN_HOURS;
+    updateUI();
+    modal.classList.add('pL8w-modal--active');
+    modal.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  document.querySelectorAll('.pL8w-open-order').forEach(btn => {
+    btn.addEventListener('click', () => openModal(btn.dataset.tech || 'Техника'));
+  });
+
+  plusBtn.addEventListener('click', () => {
+    if (currentHours < MAX_HOURS) { currentHours++; updateUI(); }
+  });
+  minusBtn.addEventListener('click', () => {
+    if (currentHours > MIN_HOURS) { currentHours--; updateUI(); }
+  });
+  closeBtn.addEventListener('click', () => {
+    modal.classList.remove('pL8w-modal--active');
+  });
+
+  /* ====== Маска телефона ====== */
+  if (phoneInput) {
+    phoneInput.addEventListener('input', function () {
+      let d = this.value.replace(/\D/g, '');
+      if (d.startsWith('8')) d = '7' + d.slice(1);
+      if (!d.startsWith('7')) d = '7' + d;
+      d = d.slice(0, 11);
+      let out = '+7';
+      if (d.length > 1) out += ' (' + d.slice(1, 4);
+      if (d.length >= 4) out += ') ' + d.slice(4, 7);
+      if (d.length >= 7) out += '-' + d.slice(7, 9);
+      if (d.length >= 9) out += '-' + d.slice(9, 11);
+      this.value = out;
+      this.classList.remove('pL8w-input--error');
+    });
+    phoneInput.addEventListener('focus', function () {
+      if (!this.value) this.value = '+7 (';
+    });
+    phoneInput.addEventListener('blur', function () {
+      if (this.value === '+7 (' || this.value === '+7') this.value = '';
+    });
+  }
+
+  /* ====== Поп-ап с номером ====== */
+  const phoneOverlay = document.getElementById('phone-modal');
+  if (phoneOverlay) {
+    const phoneTech  = phoneOverlay.querySelector('.pL8w-phone-tech');
+    const phoneHours = phoneOverlay.querySelector('.pL8w-phone-hours');
+    const phonePrice = phoneOverlay.querySelector('.pL8w-phone-price');
+    const phoneClose = phoneOverlay.querySelector('.pL8w-phone-close');
+
+    function openPhoneModal() {
+      phoneTech.textContent  = hiddenTech.value  || 'Техника';
+      phoneHours.textContent = hiddenHours.value + ' ч';
+      phonePrice.textContent = Number(hiddenPrice.value).toLocaleString('ru-RU') + ' ₽';
+      phoneOverlay.classList.add('is-open');
+      phoneOverlay.setAttribute('aria-hidden', 'false');
+    }
+
+    function closePhoneModal() {
+      phoneOverlay.classList.remove('is-open');
+      phoneOverlay.setAttribute('aria-hidden', 'true');
+    }
+
+    document.querySelectorAll('.pL8w-show-phone').forEach(btn => {
+      btn.addEventListener('click', function () {
+        let valid = true;
+
+        if (nameInput && nameInput.value.trim().length < 2) {
+          nameInput.classList.add('pL8w-input--error');
+          valid = false;
+        } else if (nameInput) {
+          nameInput.classList.remove('pL8w-input--error');
+        }
+
+        if (phoneInput) {
+          const digits = phoneInput.value.replace(/\D/g, '');
+          if (digits.length !== 11) {
+            phoneInput.classList.add('pL8w-input--error');
+            valid = false;
+          } else {
+            phoneInput.classList.remove('pL8w-input--error');
+          }
+        }
+
+        if (consentBox && !consentBox.checked) {
+          consentBox.parentElement.classList.add('pL8w-consent--error');
+          valid = false;
+        } else if (consentBox) {
+          consentBox.parentElement.classList.remove('pL8w-consent--error');
+        }
+
+        if (!valid) return;
+        openPhoneModal();
+      });
+    });
+
+    if (consentBox) {
+      consentBox.addEventListener('change', function () {
+        if (this.checked) this.parentElement.classList.remove('pL8w-consent--error');
+      });
+    }
+
+    phoneClose.addEventListener('click', closePhoneModal);
+    phoneOverlay.addEventListener('click', (e) => {
+      if (e.target === phoneOverlay) closePhoneModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && phoneOverlay.classList.contains('is-open')) {
+        closePhoneModal();
+      }
+    });
+  }
+
+  updateUI();
+});
+</script>
+<body>
+    
+  <!-- ПЛАВАЮЩАЯ КНОПКА ЗВОНКА -->
+  <a href="tel: 8 900 986 62 76" class="float-call" aria-label="Позвонить">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+    <span class="float-call-label">Позвонить</span>
+  </a>
+
+
+<!-- 1. СЕКЦИЯ 1: ГЛАВНЫЙ ЭКРАН (HERO)        -->
+<!-- ========================================== -->
+<section id="hero" class="k7L2-hero">
+  <!-- Фоновое изображение. Вставьте ссылку на картинку в url('...') -->
+  <div class="k7L2-bg" style="background-image: url('https://images.unsplash.com/photo-1541888946425-d0fbb18086f6?auto=format&fit=crop&w=1920&q=80');"></div>
+  
+  <div class="k7L2-wrapper">
+    <div class="k7L2-header-group is-visible">
+      <aside class="k7L2-status-badge">
+        <span class="k7L2-status-dot"></span>
+        <span class="k7L2-status-region">Липецк и Липецкая область:</span>
+        <span class="k7L2-status-text">Техника свободна и готова к выезду</span>
+      </aside>
+      
+      <h1 class="k7L2-title">Аренда спецтехники в Липецке. Подача по договоренности и работой 24/7</h1>
+      <p class="k7L2-subtitle">Собственный парк техники для строительных и дорожных работ. Работаем с НДС , предоставляем опытных машинистов и закрывающие документы в срок.</p>
+      
+      <nav class="k7L2-actions">
+        <a class="k7L2-btn k7L2-btn-primary" href="#catalog">Подобрать технику</a>
+      </nav>
+      
+      <ul class="k7L2-proof-list">
+        <li class="k7L2-proof-item">
+          <svg class="k7L2-proof-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          <span>Машинисты со стажем 10+ лет</span>
+        </li>
+        <li class="k7L2-proof-item">
+          <svg class="k7L2-proof-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          <span>Всегда в наличии 2+ единиц</span>
+        </li>
+        <li class="k7L2-proof-item">
+          <svg class="k7L2-proof-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          <span>Работаем по Липецку и области</span>
+        </li>
+                <li class="k7L2-proof-item">
+          <svg class="k7L2-proof-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          <span>Минимальный заказ — от 4 часов</span>
+        </li>
+      </ul>
+    </div>
+
+    <div class="k7L2-features-grid">
+      <article class="k7L2-feature-card is-visible">
+        <div class="k7L2-feature-icon-wrap">
+          <svg class="k7L2-feature-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
+        </div>
+        <div class="k7L2-feature-content">
+          <h2 class="k7L2-feature-title">Собственный парк</h2>
+          <p class="k7L2-feature-desc">Более 10 единиц исправной техники: самосвалы, автокраны, манипуляторы и экскаваторы-погрузчики всегда в наличии.</p>
+        </div>
+      </article>
+
+      <article class="k7L2-feature-card is-visible">
+        <div class="k7L2-feature-icon-wrap">
+          <svg class="k7L2-feature-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+        </div>
+        <div class="k7L2-feature-content">
+          <h2 class="k7L2-feature-title">Работа с НДС</h2>
+          <p class="k7L2-feature-desc">Официальный договор, работаем с НДС . Предоставляем полный пакет закрывающих документов вовремя.</p>
+        </div>
+      </article>
+
+      <article class="k7L2-feature-card is-visible">
+        <div class="k7L2-feature-icon-wrap">
+          <svg class="k7L2-feature-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+        </div>
+        <div class="k7L2-feature-content">
+          <h2 class="k7L2-feature-title">Подача 24/7</h2>
+          <p class="k7L2-feature-desc">Принимаем заявки круглосуточно. Оперативная подача на объект. После подтверждения заказа.</p>
+        </div>
+      </article>
+            <article class="k7L2-feature-card is-visible">
+        <div class="k7L2-feature-icon-wrap">
+          <svg class="k7L2-feature-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><path d="M9 16l2 2 4-4"></path></svg>
+        </div>
+        <div class="k7L2-feature-content">
+          <h2 class="k7L2-feature-title">Минимум 4 часа</h2>
+          <p class="k7L2-feature-desc">Минимальный заказ аренды — 4 часа. Фиксированный тариф 3 500 ₽ за час работы техники с машинистом.</p>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+    <section class="stats">
+       <div class="stats-wrapper">
+         <div class="stats-item">
+           <div class="stats-number">10<span>+</span></div>
+           <div class="stats-label">единиц техники<br>в собственном парке</div>
+         </div>
+         <div class="stats-item">
+           <div class="stats-number">60<span> мин</span></div>
+           <div class="stats-label">среднее время<br>подачи на объект</div>
+         </div>
+         <div class="stats-item">
+           <div class="stats-number">8<span> лет</span></div>
+           <div class="stats-label">на рынке аренды<br>спецтехники</div>
+         </div>
+         <div class="stats-item">
+           <div class="stats-number">50<span>+</span></div>
+           <div class="stats-label">выполненных<br>объектов</div>
+         </div>
+       </div>
+     </section>
+<section id="catalog" class="pL8w-section">
+  <div class="pL8w-wrapper">
+    <header class="pL8w-header">
+      <span class="pL8w-label">Собственный автопарк в Липецке</span>
+      <h2 class="pL8w-title">Аренда спецтехники с подачей за 60 минут</h2>
+      <p class="pL8w-subtitle">Предоставляем исправную технику с опытными машинистами для работы любой сложности. Работаем круглосуточно 24/7, принимаем оплату с НДС .</p>
+    </header>
+
+    <ul class="pL8w-grid">
+      <!-- Карточка: Манипулятор -->
+      <li class="pL8w-item pL8w-item--featured">
+        <article class="pL8w-card">
+          <div class="pL8w-media">
+            <img class="pL8w-img" src="https://sun9-50.vkuserphoto.ru/s/v1/ig2/Guww-mCzDErYi7k2X31gr9zfVRjgazjinNlezTcsEnc0OG0KD64vTQTDEEETef6_OluaAFLyimp4zJoJ6RsHizyuPbCHMg.jpg?quality=95&as=32x24,48x36,72x54,108x81,160x120,240x181,360x271,480x361,540x406,640x482,720x542,1080x813,1280x963,1440x1084,1920x1445&from=bu&cs=1920x0" alt="Манипулятор (КМУ)" width="600" height="400" loading="lazy">
+            <span class="pL8w-badge">Свободно сейчас</span>
+          </div>
+          <div class="pL8w-body">
+            <div class="pL8w-top">
+              <h3 class="pL8w-card-title">Манипулятор (КМУ)</h3>
+              <p class="pL8w-desc">Универсальное решение для перевозки и монтажа крупногабаритных грузов. Идеально подходит для доставки стройматериалов, бытовок и монтажа металлоконструкций.</p>
+            </div>
+            <div class="pL8w-specs">
+              <div class="pL8w-spec"><span class="pL8w-spec-label">Г/П стрелы</span><span class="pL8w-spec-value">до 8 т</span></div>
+              <div class="pL8w-spec"><span class="pL8w-spec-label">Г/П борта</span><span class="pL8w-spec-value">до 15 т</span></div>
+            </div>
+            <div class="pL8w-action">
+              <button type="button" class="pL8w-btn pL8w-open-order" data-tech="Манипулятор (КМУ)">Заказать манипулятор</button>
+            </div>
+          </div>
+        </article>
+      </li>
+
+      <!-- Карточка: Экскаватор -->
+      <li class="pL8w-item pL8w-item--featured">
+        <article class="pL8w-card">
+          <div class="pL8w-media">
+            <img class="pL8w-img" src="https://sun9-15.vkuserphoto.ru/s/v1/ig2/aYhuyBl9xkQHa3ver8gFu74-dVQjMu1_KSduvGCCgOsZzTT5-OBdvMgppmwpDD5CqKwFEjRRsxnxsjFbKGis62UZEmBzrA.jpg?quality=95&as=32x43,48x64,72x96,108x144,160x213,240x320,360x480,480x640,540x720,640x853,720x960,1080x1440,1280x1707,1440x1920&from=bu&cs=1440x0" alt="Экскаватор-погрузчик" width="600" height="400" loading="lazy">
+            <span class="pL8w-badge">Свободно сейчас</span>
+          </div>
+          <div class="pL8w-body">
+            <div class="pL8w-top">
+              <h3 class="pL8w-card-title">Экскаватор-погрузчик</h3>
+              <p class="pL8w-desc">Многофункциональная машина для копки траншей, котлованов и планировки участков. </p>
+            </div>
+            <div class="pL8w-specs">
+              <div class="pL8w-spec"><span class="pL8w-spec-label"></span>Оборудование<span class="pL8w-spec-value">Гидромолот</span></div>
+              <div class="pL8w-spec"><span class="pL8w-spec-label">Функции</span><span class="pL8w-spec-value"></span></div>
+            </div>
+            <div class="pL8w-action">
+              <button type="button" class="pL8w-btn pL8w-open-order" data-tech="Экскаватор-погрузчик">Заказать экскаватор</button>
+            </div>
+          </div>
+        </article>
+      </li>
+
+      <!-- Карточка: Автокран -->
+      <li class="pL8w-item">
+        <article class="pL8w-card">
+          <div class="pL8w-media">
+            <img class="pL8w-img" src="https://sun9-39.vkuserphoto.ru/s/v1/ig2/0f8-aBhFXs-na0sGRW9VXvycK9h6P32weUy-hmL-_gvQ46ZCoAHzZc2cvuspwQ2JUWGGuZ_t1DasKYU0rwKpUPJ-Nommfw.jpg?quality=95&as=32x24,48x36,72x54,108x81,160x120,240x180,360x270,480x360,540x405,640x480,720x540,1080x810,1280x960,1440x1080,1920x1440&from=bu&cs=1920x0" alt="Автокран" width="600" height="400" loading="lazy">
+            <span class="pL8w-badge">Свободно сейчас</span>
+          </div>
+          <div class="pL8w-body">
+            <div class="pL8w-top">
+              <h3 class="pL8w-card-title">Автокран</h3>
+              <p class="pL8w-desc">Надежная техника для погрузочно-разгрузочных и высотных монтажных работ. Обеспечивает точность подачи груза на объектах гражданского и промышленного строительства.</p>
+            </div>
+            <div class="pL8w-specs">
+              <div class="pL8w-spec"><span class="pL8w-spec-label">Грузоподъемность</span><span class="pL8w-spec-value">16 – 25 т</span></div>
+              <div class="pL8w-spec"><span class="pL8w-spec-label">Вылет стрелы</span><span class="pL8w-spec-value">до 28 м</span></div>
+            </div>
+            <div class="pL8w-action">
+              <button type="button" class="pL8w-btn pL8w-open-order" data-tech="Автокран">Заказать автокран</button>
+            </div>
+          </div>
+        </article>
+      </li>
+
+      <!-- Карточка: Самосвал -->
+      <li class="pL8w-item">
+        <article class="pL8w-card">
+          <div class="pL8w-media">
+            <img class="pL8w-img" src="https://sun9-15.vkuserphoto.ru/s/v1/ig2/pM44ZH97qWfCfS4mCIUIvdIj2DMFP4PIaR65vuSwmCpxavH8o8Kv7gjNb1GBrXV88o1aIH_NerA3W0gnUBJ-dV0M.jpg?quality=95&as=32x24,48x36,72x54,108x81,160x120,240x180,360x270,480x360,540x405,640x480,720x540,1080x810,1280x960,1440x1080,1920x1440&from=bu&cs=1920x0" alt="Самосвал" width="600" height="400" loading="lazy">
+            <span class="pL8w-badge">Свободно сейчас</span>
+          </div>
+          <div class="pL8w-body">
+            <div class="pL8w-top">
+              <h3 class="pL8w-card-title">Самосвал</h3>
+              <p class="pL8w-desc">Оперативный вывоз грунта со стройплощадок, доставка щебня, песка и асфальта. Машины разной кубатуры для оптимизации логистики вашего объекта.</p>
+            </div>
+            <div class="pL8w-specs">
+              <div class="pL8w-spec"><span class="pL8w-spec-label">Грузоподъемность</span><span class="pL8w-spec-value">30 – 40 т</span></div>
+              <div class="pL8w-spec"><span class="pL8w-spec-label">Объем кузова</span><span class="pL8w-spec-value">10 – 20 м³</span></div>
+            </div>
+            <div class="pL8w-action">
+              <button type="button" class="pL8w-btn pL8w-open-order" data-tech="Самосвал">Заказать самосвал</button>
+            </div>
+          </div>
+        </article>
+      </li>
+    </ul>
+
+    <!-- БЛОК КАЛЬКУЛЯТОРА И ЗАКАЗА -->
+    <div id="order-block" class="pL8w-modal">
+      <div class="pL8w-modal-header">
+        <h3 class="pL8w-modal-title">Расчет стоимости и заказ: <span class="pL8w-tech-name">Автокран</span></h3>
+        <button type="button" class="pL8w-modal-close" aria-label="Закрыть">×</button>
+      </div>
+
+      <div class="pL8w-calc-row">
+        <div class="pL8w-calc-col">
+          <div class="pL8w-calc-label">Часы аренды (мин 4ч.)</div>
+          
+          <div class="pL8w-stepper">
+            <button type="button" class="pL8w-step-btn pL8w-step-minus" aria-label="Уменьшить">-</button>
+            <span class="pL8w-hours-val">1 ч</span>
+            <button type="button" class="pL8w-step-btn pL8w-step-plus" aria-label="Увеличить">+</button>
+          </div>
+        </div>
+        <div class="pL8w-calc-col pL8w-calc-price-col">
+          <div class="pL8w-calc-label">Стоимость</div>
+          <div class="pL8w-price-val">3 500 ₽</div>
+          <div class="pL8w-price-note">Ставка 3 500 ₽ / час</div>
+        </div>
+      </div>
+
+      <form class="pL8w-form">
+        <input type="hidden" name="tech_name" class="pL8w-hidden-tech" value="Автокран">
+        <input type="hidden" name="rental_hours" class="pL8w-hidden-hours" value="1">
+        <input type="hidden" name="total_price" class="pL8w-hidden-price" value="3500">
+        
+        <div class="pL8w-form-grid">
+          <input type="text" name="client_name" class="pL8w-input" placeholder="Ваше имя" required>
+          <input type="tel" name="client_phone" class="pL8w-input" placeholder="+7 (___) ___-__-__" required inputmode="tel" maxlength="18">
+        </div>
+
+        <label class="pL8w-consent">
+          <input type="checkbox" name="regulation" required>
+          <span>Я принимаю <a href="{{form_regulation_link}}" target="_blank" rel="nofollow">Положение</a> и даю <a href="{{form_consent_link}}" target="_blank" rel="nofollow">Согласие</a> на обработку персональных данных.</span>
+        </label>
+
+        <button type="button" class="pL8w-submit pL8w-show-phone">Заказать</button>
+      </form>
+    </div>
+        <!-- ПОП-АП С ТЕЛЕФОНОМ -->
+    <div id="phone-modal" class="pL8w-phone-overlay" aria-hidden="true">
+      <div class="pL8w-phone-box" role="dialog" aria-modal="true">
+        <button type="button" class="pL8w-phone-close" aria-label="Закрыть">×</button>
+        <div class="pL8w-phone-icon">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+        </div>
+        <h3 class="pL8w-phone-title">Позвоните для заказа</h3>
+        <p class="pL8w-phone-summary">
+          <span class="pL8w-phone-tech">Автокран</span>
+          &nbsp;·&nbsp;
+          <span class="pL8w-phone-hours">4 ч</span>
+          &nbsp;·&nbsp;
+          <strong class="pL8w-phone-price">14 000 ₽</strong>
+        </p>
+
+        <!-- ⚠️ ВСТАВЬ СВОЙ НОМЕР (дважды: href + текст) -->
+        <a class="pL8w-phone-number" href="tel:+7 900 986 62 76">+7 (900) 986-62-76</a>
+
+        <p class="pL8w-phone-note">Работаем круглосуточно 24/7</p>
+      </div>
+    </div>
+  </div>
+</section>
+<!-- ========================================== -->
+<!-- СЕКЦИЯ: КАК РАБОТАЕМ (HOW)                 -->
+<!-- ========================================== -->
+<section class="how">
+  <div class="how-wrapper">
+    <header class="how-header">
+      <span class="how-label">Прозрачный процесс</span>
+      <h2 class="how-title">Как мы работаем</h2>
+      <p class="how-subtitle">ИП Немцов — это личный подход и ответственность за каждый заказ. Никаких скрытых платежей и задержек с документами.</p>
+    </header>
+
+    <ol class="how-steps">
+      <li class="how-step">
+        <div class="how-step-num">1</div>
+        <h3 class="how-step-title">Заявка</h3>
+        <p class="how-step-desc">Звоните или оставляете заявку на сайте. Уточняем задачу, объём работ и сроки. Консультируем по выбору техники бесплатно.</p>
+      </li>
+      <li class="how-step">
+        <div class="how-step-num">2</div>
+        <h3 class="how-step-title">Расчёт и договор</h3>
+        <p class="how-step-desc">Согласовываем стоимость и время подачи. Заключаем официальный договор с ИП Немцов. Работаем с НДС, предоставляем все закрывающие документы.</p>
+      </li>
+      <li class="how-step">
+        <div class="how-step-num">3</div>
+        <h3 class="how-step-title">Подача техники</h3>
+        <p class="how-step-desc">Техника приезжает на объект в согласованное время. Машинист проходит инструктаж и приступает к работе. Среднее время подачи — то какое было договоренно по телефону по Липецку.</p>
+      </li>
+      <li class="how-step">
+        <div class="how-step-num">4</div>
+        <h3 class="how-step-title">Выполнение и закрытие</h3>
+        <p class="how-step-desc">Выполняем работы качественно и в срок. По завершении подписываем акты, выдаём счёт и полный пакет документов для бухгалтерии.</p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<!-- ========================================== -->
+<!-- СЕКЦИЯ: FAQ                               -->
+<!-- ========================================== -->
+<section class="faq">
+  <div class="faq-wrapper">
+    <header class="faq-header">
+      <span class="faq-label">Ответы на важные вопросы</span>
+      <h2 class="faq-title">Часто задаваемые вопросы</h2>
+    </header>
+
+    <div class="faq-list">
+      <details class="faq-item">
+        <summary class="faq-q">Какой минимальный заказ техники?</summary>
+        <div class="faq-a">Минимальный заказ — от 4 часов работы. Это стандартное условие для аренды спецтехники с машинистом. Если нужно меньше времени, стоимость всё равно рассчитывается за 4 часа.</div>
+      </details>
+
+      <details class="faq-item">
+        <summary class="faq-q">Вы работаете с НДС и даёте документы?</summary>
+        <div class="faq-a">Да, ИП Немцов работает с НДС. Предоставляем договор, счёт, акт выполненных работ и все необходимые закрывающие документы. Работаем с юридическими и физическими лицами.</div>
+      </details>
+
+      <details class="faq-item">
+        <summary class="faq-q">Как быстро вы подаёте технику?</summary>
+        <div class="faq-a">Среднее время подачи по Липецку — то как договоримя по телефону после подтверждения заказа. По Липецкой области время зависит от расстояния, но мы всегда стараемся приехать максимально оперативно. Работаем 24/7.</div>
+      </details>
+
+      <details class="faq-item">
+        <summary class="faq-q">Входит ли машинист в стоимость аренды?</summary>
+        <div class="faq-a">Да, стоимость аренды уже включает работу опытного машиниста. Тариф фиксированный — 3 500 ₽ за час. Дополнительно оплачивается только перегон техники за пределы Липецка (по договорённости).</div>
+      </details>
+
+      <details class="faq-item">
+        <summary class="faq-q">Какая техника есть в наличии?</summary>
+        <div class="faq-a">В собственном парке ИП Немцов: манипулятор (КМУ), экскаватор-погрузчик, автокран и самосвал. Все машины исправны и готовы к выезду. Если нужна другая техника — поможем найти партнёров.</div>
+      </details>
+    </div>
+  </div>
+</section>
+</body>
+</html>
